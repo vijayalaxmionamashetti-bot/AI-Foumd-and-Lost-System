@@ -41,7 +41,7 @@ try:
 
     create_indexes()
 
-except (ConnectionFailure, PyMongoError) as e:
+except (ConnectionFailure, PyMongoError, Exception) as e:
     logger.error(f"Failed to connect to MongoDB Atlas: {e}")
     client = None
     db = None
