@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pymongo
+python-dotenv
+pydantic[email]
+email-validator
+httpx
+python-multipart
+
