@@ -1,1 +1,1 @@
-# Helper utilities package
+# Utils package

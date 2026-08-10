@@ -1,4 +1,3 @@
-import sys
 import logging
 from pymongo import MongoClient, ASCENDING
 from pymongo.errors import ConnectionFailure, PyMongoError
@@ -19,48 +18,37 @@ try:
     matches_collection = db["matches"]
 
 except Exception as e:
-    logger.error(f"Failed to initialize MongoDB client: {e}")
+    logger.error(f"Error initializing MongoDB client: {e}")
     client = None
     db = None
     users_collection = None
     items_collection = None
     matches_collection = None
 
-def init_db_indexes():
-    """Verify connection and create required database indexes."""
-    if client is None or db is None:
-        logger.error("MongoDB client is not initialized.")
-        return False
-
+def init_db():
+    """Verify database connection and initialize collection indexes."""
+    if client is None:
+        raise RuntimeError("MongoDB client is not initialized")
     try:
-        # Verify connection with ping
+        # Ping the server to verify connection
         client.admin.command('ping')
-        logger.info("Successfully connected to MongoDB Atlas!")
+        logger.info(f"Successfully connected to MongoDB Atlas database: {settings.MONGODB_DATABASE}")
         
         # Create indexes
         users_collection.create_index([("email", ASCENDING)], unique=True)
-        
         items_collection.create_index([("user_id", ASCENDING)])
         items_collection.create_index([("type", ASCENDING)])
         items_collection.create_index([("status", ASCENDING)])
         items_collection.create_index([("category", ASCENDING)])
         items_collection.create_index([("location", ASCENDING)])
-        
         matches_collection.create_index([("lost_item_id", ASCENDING)])
         matches_collection.create_index([("found_item_id", ASCENDING)])
         
-        logger.info("MongoDB indexes created successfully.")
+        logger.info("Database indexes ensured successfully.")
         return True
     except ConnectionFailure as cf:
-        logger.error(f"MongoDB Atlas connection ping failed: {cf}")
-        return False
-    except PyMongoError as pme:
-        logger.error(f"MongoDB index creation failed: {pme}")
-        return False
-    except Exception as ex:
-        logger.error(f"Unexpected error initializing database: {ex}")
-        return False
-
-def get_db():
-    """Dependency getter for DB instance."""
-    return db
+        logger.error(f"MongoDB connection failure: {cf}")
+        raise RuntimeError(f"Could not connect to MongoDB Atlas: {cf}")
+    except PyMongoError as pe:
+        logger.error(f"MongoDB error during init: {pe}")
+        raise RuntimeError(f"MongoDB initialization error: {pe}")

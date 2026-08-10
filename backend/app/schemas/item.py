@@ -1,9 +1,10 @@
 from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any
+from typing import Optional, Any, Dict
+from datetime import datetime
 
 class ItemCreate(BaseModel):
-    user_id: str = Field(..., example="60c72b2f9b1d8b2b908b4567")
-    type: str = Field(..., example="lost", description="'lost' or 'found'")
+    user_id: str = Field(..., example="64d3f7f8b9e1a2b3c4d5e6f7")
+    type: str = Field(..., example="lost", description="Must be 'lost' or 'found'")
     item_name: str = Field(..., example="Black HP Laptop Bag")
     description: str = Field(..., example="Black laptop bag containing an HP charger")
     location: str = Field(..., example="College Library")
@@ -23,7 +24,7 @@ class ItemUpdate(BaseModel):
     brand: Optional[str] = None
     location: Optional[str] = None
     date: Optional[str] = None
-    status: Optional[str] = None
+    status: Optional[str] = Field(None, description="Allowed: active, possible_match, claimed, returned, closed")
     image_url: Optional[str] = None
 
 class ItemStatusUpdate(BaseModel):
@@ -42,7 +43,7 @@ class ItemResponse(BaseModel):
     location: str
     date: str
     image_url: Optional[str] = None
-    status: str
+    status: str = "active"
     ai_analysis: Optional[Dict[str, Any]] = None
-    created_at: Any
-    updated_at: Any
+    created_at: Optional[Any] = None
+    updated_at: Optional[Any] = None

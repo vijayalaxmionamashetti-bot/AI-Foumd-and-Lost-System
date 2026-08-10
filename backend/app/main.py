@@ -1,33 +1,39 @@
-from fastapi import FastAPI, HTTPException, status
-from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
 import logging
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 
 from app.config import settings
-from app.database import init_db_indexes, client, items_collection
-from app.routes import auth, users, items, matches, ai
+from app.database import init_db, client
+from app.routes import auth, users, items, matches, ai, dashboard
 
 logger = logging.getLogger("uvicorn.error")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup actions
-    logger.info("Initializing database connection and indexes...")
-    init_db_indexes()
+    # On startup
+    try:
+        init_db()
+    except Exception as e:
+        logger.error(f"Failed to initialize database on startup: {e}")
     yield
-    # Shutdown actions
-    logger.info("Shutting down application...")
+    # On shutdown
+    if client:
+        client.close()
+        logger.info("MongoDB client connection closed.")
 
 app = FastAPI(
     title="AI-Powered Smart Lost & Found System API",
-    description="Backend REST API for Lost & Found management with OpenRouter AI integration and MongoDB Atlas.",
+    description="RESTful Backend API for managing Lost and Found items with OpenRouter AI matching, categorization, and description enhancement.",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan
 )
 
-# CORS configuration for development
+# CORS Configuration (Development configuration allowing all origins)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -36,71 +42,52 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register route modules
+# Global Exception Handlers
+@app.exception_handler(PyMongoError)
+async def pymongo_exception_handler(request: Request, exc: PyMongoError):
+    logger.error(f"Database operation failed: {exc}")
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Database operation failed"}
+    )
+
+# Include Routers
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(items.router)
-app.include_router(matches.router)
 app.include_router(ai.router)
+app.include_router(matches.router)
+app.include_router(dashboard.router)
 
+# Health & Root Endpoints
 @app.get(
     "/",
+    tags=["System"],
     summary="Root Endpoint",
-    description="Returns basic welcome message."
+    description="Returns welcome message indicating API status."
 )
 async def root():
     return {"message": "AI Lost & Found API is running"}
 
 @app.get(
     "/health",
-    summary="Health Check Endpoint",
-    description="Checks status of API, MongoDB connection, and AI service configuration without revealing secrets."
+    tags=["System"],
+    summary="Health Check",
+    description="Returns health status of API, MongoDB connection, and AI service configuration."
 )
 async def health_check():
     db_status = "disconnected"
     if client:
         try:
-            client.admin.command("ping")
+            client.admin.command('ping')
             db_status = "connected"
         except Exception:
             db_status = "error"
-
-    ai_status = "configured" if bool(settings.OPENROUTER_API_KEY) else "unconfigured"
-
+            
+    ai_status = "configured" if settings.OPENROUTER_API_KEY else "not_configured"
+    
     return {
         "status": "healthy" if db_status == "connected" else "degraded",
         "database": db_status,
         "ai_service": ai_status
-    }
-
-@app.get(
-    "/api/dashboard/stats",
-    summary="Dashboard Statistics",
-    description="Returns aggregate counts of lost, found, active, claimed, returned, and closed items."
-)
-async def get_dashboard_stats():
-    if items_collection is None:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Database operation failed"
-        )
-
-    total_items = items_collection.count_documents({})
-    lost_items = items_collection.count_documents({"type": "lost"})
-    found_items = items_collection.count_documents({"type": "found"})
-    active_items = items_collection.count_documents({"status": "active"})
-    possible_matches = items_collection.count_documents({"status": "possible_match"})
-    claimed_items = items_collection.count_documents({"status": "claimed"})
-    returned_items = items_collection.count_documents({"status": "returned"})
-    closed_items = items_collection.count_documents({"status": "closed"})
-
-    return {
-        "total_items": total_items,
-        "lost_items": lost_items,
-        "found_items": found_items,
-        "active_items": active_items,
-        "possible_matches": possible_matches,
-        "claimed_items": claimed_items,
-        "returned_items": returned_items,
-        "closed_items": closed_items
     }

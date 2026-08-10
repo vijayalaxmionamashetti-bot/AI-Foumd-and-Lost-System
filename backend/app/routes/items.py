@@ -1,11 +1,10 @@
-from fastapi import APIRouter, HTTPException, status, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from typing import List, Optional
 from datetime import datetime
-import re
-from app.database import items_collection
-from app.schemas.item import ItemCreate, ItemUpdate, ItemStatusUpdate, ItemResponse
+from app.database import items_collection, users_collection
 from app.models.item import create_item_doc
-from app.utils.helpers import parse_object_id, serialize_doc
+from app.schemas.item import ItemCreate, ItemUpdate, ItemStatusUpdate, ItemResponse
+from app.utils.helpers import validate_object_id, serialize_doc
 
 router = APIRouter(prefix="/api/items", tags=["Items"])
 
@@ -17,164 +16,163 @@ ALLOWED_STATUSES = {"active", "possible_match", "claimed", "returned", "closed"}
     response_model=ItemResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a lost or found item report",
-    description="Creates a new item report. Automatically sets status to 'active' and sets timestamps."
+    description="Creates a new item report. Automatically sets status to 'active'."
 )
-async def create_item(item_in: ItemCreate):
-    if items_collection is None:
-        raise HTTPException(status_code=500, detail="Database operation failed")
-
-    if item_in.type.lower() not in ALLOWED_TYPES:
+async def create_item(item_data: ItemCreate):
+    item_type = item_data.type.lower().strip()
+    if item_type not in ALLOWED_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Item type must be either 'lost' or 'found'"
+            detail=f"Invalid item type '{item_data.type}'. Must be 'lost' or 'found'."
         )
-
-    user_obj_id = parse_object_id(item_in.user_id)
-
+        
+    user_obj_id = validate_object_id(item_data.user_id)
+    # Check user existence
+    user = users_collection.find_one({"_id": user_obj_id})
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User specified by user_id not found"
+        )
+        
     item_doc = create_item_doc(
         user_id=user_obj_id,
-        type=item_in.type.lower(),
-        item_name=item_in.item_name,
-        description=item_in.description,
-        location=item_in.location,
-        date=item_in.date,
-        category=item_in.category,
-        subcategory=item_in.subcategory,
-        color=item_in.color,
-        brand=item_in.brand,
-        image_url=item_in.image_url,
+        item_type=item_type,
+        item_name=item_data.item_name.strip(),
+        description=item_data.description.strip(),
+        location=item_data.location.strip(),
+        date=item_data.date.strip(),
+        category=item_data.category.strip() if item_data.category else None,
+        subcategory=item_data.subcategory.strip() if item_data.subcategory else None,
+        color=item_data.color.strip() if item_data.color else None,
+        brand=item_data.brand.strip() if item_data.brand else None,
+        image_url=item_data.image_url,
         status="active"
     )
-
+    
     result = items_collection.insert_one(item_doc)
     item_doc["_id"] = result.inserted_id
-
     return serialize_doc(item_doc)
 
 @router.get(
     "",
     response_model=List[ItemResponse],
     summary="Get all items",
-    description="Supports optional filtering by type, status, category, location, or search term."
+    description="Returns list of items with optional filters: type, status, category, location, and search text."
 )
 async def get_items(
-    type: Optional[str] = Query(None, description="Filter by 'lost' or 'found'"),
-    status: Optional[str] = Query(None, description="Filter by status e.g. 'active'"),
+    type: Optional[str] = Query(None, description="Filter by type: lost or found"),
+    status: Optional[str] = Query(None, description="Filter by status: active, possible_match, claimed, returned, closed"),
     category: Optional[str] = Query(None, description="Filter by category"),
     location: Optional[str] = Query(None, description="Filter by location"),
-    search: Optional[str] = Query(None, description="Search term for item name or description")
+    search: Optional[str] = Query(None, description="Search query in item_name or description")
 ):
-    if items_collection is None:
-        raise HTTPException(status_code=500, detail="Database operation failed")
-
     query = {}
     if type:
-        query["type"] = type.lower()
+        query["type"] = type.lower().strip()
     if status:
-        query["status"] = status.lower()
+        query["status"] = status.lower().strip()
     if category:
-        query["category"] = {"$regex": category, "$options": "i"}
+        query["category"] = {"$regex": category.strip(), "$options": "i"}
     if location:
-        query["location"] = {"$regex": location, "$options": "i"}
+        query["location"] = {"$regex": location.strip(), "$options": "i"}
     if search:
-        regex = re.compile(re.escape(search), re.IGNORECASE)
+        search_regex = {"$regex": search.strip(), "$options": "i"}
         query["$or"] = [
-            {"item_name": regex},
-            {"description": regex},
-            {"category": regex},
-            {"brand": regex}
+            {"item_name": search_regex},
+            {"description": search_regex}
         ]
-
+        
     cursor = items_collection.find(query).sort("created_at", -1)
-    return [serialize_doc(doc) for doc in cursor]
+    items = [serialize_doc(doc) for doc in cursor]
+    return items
 
 @router.get(
     "/{item_id}",
     response_model=ItemResponse,
     summary="Get single item",
-    description="Returns details for a single item by ID."
+    description="Returns detailed information for a specific item by ID."
 )
 async def get_item(item_id: str):
-    obj_id = parse_object_id(item_id)
-    if items_collection is None:
-        raise HTTPException(status_code=500, detail="Database operation failed")
-
+    obj_id = validate_object_id(item_id)
     item = items_collection.find_one({"_id": obj_id})
     if not item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found"
+        )
     return serialize_doc(item)
 
 @router.put(
     "/{item_id}",
     response_model=ItemResponse,
     summary="Update item",
-    description="Allows updating item metadata. Automatically updates updated_at timestamp."
+    description="Updates information of an existing item."
 )
-async def update_item(item_id: str, item_in: ItemUpdate):
-    obj_id = parse_object_id(item_id)
-    if items_collection is None:
-        raise HTTPException(status_code=500, detail="Database operation failed")
-
-    existing_item = items_collection.find_one({"_id": obj_id})
-    if not existing_item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-
-    update_data = {k: v for k, v in item_in.dict(exclude_unset=True).items() if v is not None}
-    
-    if "status" in update_data and update_data["status"].lower() not in ALLOWED_STATUSES:
+async def update_item(item_id: str, update_data: ItemUpdate):
+    obj_id = validate_object_id(item_id)
+    item = items_collection.find_one({"_id": obj_id})
+    if not item:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid status. Allowed values: {', '.join(ALLOWED_STATUSES)}"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found"
         )
-
-    update_data["updated_at"] = datetime.utcnow()
-
-    items_collection.update_one({"_id": obj_id}, {"$set": update_data})
-    updated_item = items_collection.find_one({"_id": obj_id})
-    return serialize_doc(updated_item)
+        
+    update_dict = {}
+    for field, val in update_data.dict(exclude_unset=True).items():
+        if val is not None:
+            if field == "status" and val.lower() not in ALLOWED_STATUSES:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid status '{val}'. Allowed values: {list(ALLOWED_STATUSES)}"
+                )
+            update_dict[field] = val
+            
+    if update_dict:
+        update_dict["updated_at"] = datetime.utcnow()
+        items_collection.update_one({"_id": obj_id}, {"$set": update_dict})
+        item = items_collection.find_one({"_id": obj_id})
+        
+    return serialize_doc(item)
 
 @router.delete(
     "/{item_id}",
     summary="Delete item",
-    description="Deletes an item record by ID."
+    description="Deletes an item report by ID."
 )
 async def delete_item(item_id: str):
-    obj_id = parse_object_id(item_id)
-    if items_collection is None:
-        raise HTTPException(status_code=500, detail="Database operation failed")
-
+    obj_id = validate_object_id(item_id)
     result = items_collection.delete_one({"_id": obj_id})
     if result.deleted_count == 0:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found"
+        )
     return {"message": "Item deleted successfully"}
 
 @router.patch(
     "/{item_id}/status",
     response_model=ItemResponse,
     summary="Update item status",
-    description="Updates only the status of an item."
+    description="Updates status of an item (e.g. active, possible_match, claimed, returned, closed)."
 )
-async def update_item_status(item_id: str, status_in: ItemStatusUpdate):
-    obj_id = parse_object_id(item_id)
-    if items_collection is None:
-        raise HTTPException(status_code=500, detail="Database operation failed")
-
-    new_status = status_in.status.lower()
+async def update_item_status(item_id: str, status_payload: ItemStatusUpdate):
+    obj_id = validate_object_id(item_id)
+    new_status = status_payload.status.lower().strip()
     if new_status not in ALLOWED_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid status. Allowed values: {', '.join(ALLOWED_STATUSES)}"
+            detail=f"Invalid status '{new_status}'. Allowed values: {list(ALLOWED_STATUSES)}"
         )
-
-    existing_item = items_collection.find_one({"_id": obj_id})
-    if not existing_item:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
-
-    items_collection.update_one(
-        {"_id": obj_id},
-        {"$set": {"status": new_status, "updated_at": datetime.utcnow()}}
-    )
+        
+    item = items_collection.find_one({"_id": obj_id})
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found"
+        )
+        
+    now = datetime.utcnow()
+    items_collection.update_one({"_id": obj_id}, {"$set": {"status": new_status, "updated_at": now}})
     updated_item = items_collection.find_one({"_id": obj_id})
     return serialize_doc(updated_item)

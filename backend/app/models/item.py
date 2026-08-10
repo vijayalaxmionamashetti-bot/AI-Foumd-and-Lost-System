@@ -1,26 +1,26 @@
 from datetime import datetime
-from typing import Optional, Dict, Any
 from bson import ObjectId
 
 def create_item_doc(
     user_id: ObjectId,
-    type: str,
+    item_type: str,
     item_name: str,
     description: str,
     location: str,
     date: str,
-    category: Optional[str] = None,
-    subcategory: Optional[str] = None,
-    color: Optional[str] = None,
-    brand: Optional[str] = None,
-    image_url: Optional[str] = None,
+    category: str = None,
+    subcategory: str = None,
+    color: str = None,
+    brand: str = None,
+    image_url: str = None,
     status: str = "active",
-    ai_analysis: Optional[Dict[str, Any]] = None
+    ai_analysis: dict = None
 ) -> dict:
+    """Create a MongoDB item document dictionary."""
     now = datetime.utcnow()
     return {
         "user_id": user_id,
-        "type": type,
+        "type": item_type,
         "item_name": item_name,
         "description": description,
         "category": category,

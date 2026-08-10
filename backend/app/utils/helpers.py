@@ -1,32 +1,34 @@
 from bson import ObjectId
-from fastapi import HTTPException, status
 from datetime import datetime
+from fastapi import HTTPException
 
-def parse_object_id(id_str: str) -> ObjectId:
-    """Validates and converts a string to a PyMongo ObjectId."""
-    if not id_str or not isinstance(id_str, str) or not ObjectId.is_valid(id_str):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid ObjectId format: '{id_str}'"
-        )
+def validate_object_id(id_str: str) -> ObjectId:
+    """Validate and convert string to PyMongo ObjectId. Raise HTTP 400 if invalid."""
+    if not id_str or not ObjectId.is_valid(id_str):
+        raise HTTPException(status_code=400, detail="Invalid ObjectId format")
     return ObjectId(id_str)
 
 def serialize_doc(doc: dict) -> dict:
-    """Converts MongoDB document to a JSON-serializable dictionary."""
+    """Convert PyMongo document ObjectId and Datetime fields into serializable formats."""
     if not doc:
-        return {}
+        return doc
     
-    result = dict(doc)
-    if "_id" in result:
-        result["id"] = str(result.pop("_id"))
-    
-    # Convert ObjectIds to strings
-    for key, value in result.items():
-        if isinstance(value, ObjectId):
-            result[key] = str(value)
+    serialized = {}
+    for key, value in doc.items():
+        if key == "_id":
+            serialized["id"] = str(value)
+            serialized["_id"] = str(value)
+        elif isinstance(value, ObjectId):
+            serialized[key] = str(value)
         elif isinstance(value, datetime):
-            result[key] = value.isoformat()
+            serialized[key] = value.isoformat()
         elif isinstance(value, dict):
-            result[key] = serialize_doc(value)
-            
-    return result
+            serialized[key] = serialize_doc(value)
+        elif isinstance(value, list):
+            serialized[key] = [
+                serialize_doc(v) if isinstance(v, dict) else (str(v) if isinstance(v, ObjectId) else v)
+                for v in value
+            ]
+        else:
+            serialized[key] = value
+    return serialized

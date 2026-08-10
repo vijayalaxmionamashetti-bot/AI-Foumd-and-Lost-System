@@ -1,18 +1,8 @@
-# Environment & Credentials
 .env
-*.env
 atlas-credentials.env
-
-# Python
+prompt
 __pycache__/
-*.py[cod]
-*$py.class
+*.pyc
 venv/
 .venv/
-env/
-ENV/
-
-# IDE & System
-.vscode/
-.idea/
-.DS_Store
+.pytest_cache/

@@ -8,6 +8,7 @@ def create_match_doc(
     likely_match: bool,
     reason: str
 ) -> dict:
+    """Create a MongoDB match document dictionary."""
     return {
         "lost_item_id": lost_item_id,
         "found_item_id": found_item_id,

@@ -1,79 +1,108 @@
-# AI-Powered Smart Lost & Found System — Backend API
+# AI-Powered Smart Lost & Found Management System — Backend
 
-A complete, production-ready FastAPI backend for an **AI-Powered Smart Lost & Found Management System**, integrated with **MongoDB Atlas** and **OpenRouter AI API**.
+A modular, production-ready RESTful backend built with **FastAPI**, **MongoDB Atlas**, and **OpenRouter AI API** for an intelligent Lost & Found management application.
 
 ---
 
 ## 🚀 Features
 
-- **User Authentication**: Simple registration & login with role management (`student`, `admin`).
-- **Item Management (CRUD)**: Complete endpoints to report, query, update, filter, and delete lost and found items.
-- **AI Item Categorization**: AI-driven auto-extraction of category, subcategory, color, brand, and keywords.
-- **AI Description Improvement**: Smart enhancement of user-submitted lost/found descriptions.
-- **AI Matching Engine**: Automatic cross-comparison of lost vs. found items calculating `match_score` (0-100), `likely_match`, and detailed reasoning.
-- **Automatic Top-Match Search**: Auto-search top candidate matches for any reported lost/found item.
-- **Match Management**: Persist, list, view, and delete verified matches.
-- **Dashboard Stats API**: Real-time analytical statistics for items, statuses, and recovery rates.
-- **Database Indexing**: PyMongo integration with MongoDB Atlas indexing for optimized search.
+- **User Authentication & Management**: Registration, Login, Profile updates, and User Item tracking.
+- **Lost & Found Items CRUD**: Create, read, search (with filtering by type, status, category, location, and keywords), update, status transitions, and deletion.
+- **AI-Powered Item Categorization**: Automatically extracts categories, subcategories, colors, brands, and keywords using OpenRouter LLM (`google/gemini-2.5-flash`).
+- **AI-Powered Description Improvement**: Enhances brief user reports into clear, detailed descriptions.
+- **AI Match Engine**: Compares lost vs. found items on name, description, category, color, brand, location, and date to generate a `match_score` (0-100), `likely_match` flag, and clear explanation.
+- **Automatic Candidate Matching**: Automatically evaluates top active candidate items of the opposite type.
+- **Match Record Management**: Store and query historical AI match evaluations.
+- **Dashboard Analytics**: Real-time stats on total, lost, found, active, claimed, returned, and closed items.
+- **Interactive OpenAPI Documentation**: Built-in Swagger UI & ReDoc.
 
 ---
 
 ## 🛠️ Technology Stack
 
-- **Framework**: Python 3.11+ & FastAPI
-- **Web Server**: Uvicorn
-- **Database**: MongoDB Atlas via `pymongo`
-- **AI Service**: OpenRouter API via `httpx`
-- **Validation**: Pydantic v2 & `python-multipart`
-- **Environment Management**: `python-dotenv`
+- **Framework**: FastAPI (Python 3.11+)
+- **Server**: Uvicorn
+- **Database**: MongoDB Atlas via PyMongo driver
+- **AI Engine**: OpenRouter API (`httpx`)
+- **Validation**: Pydantic v2
+- **Config**: python-dotenv
 
 ---
 
-## 📂 Project Structure
+## 📁 Project Structure
 
 ```text
 backend/
 ├── app/
 │   ├── __init__.py
-│   ├── main.py                   # App entrypoint, CORS, routers, dashboard & health check
-│   ├── config.py                 # Environment variables configuration
-│   ├── database.py               # MongoDB Atlas connection & indexing
-│   ├── models/                   # Database document creators
+│   ├── main.py                # FastAPI Application & Lifecycle
+│   ├── config.py              # Configuration & Environment loading
+│   ├── database.py            # MongoDB Atlas connection & indexing
+│   ├── models/                # Database Document Factories
 │   │   ├── __init__.py
 │   │   ├── user.py
 │   │   ├── item.py
 │   │   └── match.py
-│   ├── schemas/                  # Pydantic request & response models
+│   ├── schemas/               # Pydantic Request & Response Schemas
 │   │   ├── __init__.py
 │   │   ├── user.py
 │   │   ├── item.py
 │   │   ├── match.py
 │   │   └── ai.py
-│   ├── routes/                   # API endpoint routers
+│   ├── routes/                # REST API Endpoints
 │   │   ├── __init__.py
 │   │   ├── auth.py
 │   │   ├── users.py
 │   │   ├── items.py
 │   │   ├── matches.py
-│   │   └── ai.py
-│   ├── services/                 # AI service integration
+│   │   ├── ai.py
+│   │   └── dashboard.py
+│   ├── services/              # External Integrations (OpenRouter AI)
 │   │   ├── __init__.py
-│   │   └── openrouter_service.py # OpenRouter API implementation
-│   └── utils/                    # Helper functions & serializers
+│   │   └── openrouter_service.py
+│   └── utils/                 # Helpers (ObjectId conversion, serialization)
 │       ├── __init__.py
 │       └── helpers.py
-├── .env                          # Local environment variables (git-ignored)
-├── .env.example                  # Environment template file
-├── .gitignore                    # Git ignore file
-├── requirements.txt              # Required dependencies
-└── README.md                     # Documentation
+├── .env                       # Environment Variables (Secrets)
+├── .env.example               # Environment Variables Template
+├── .gitignore
+├── requirements.txt
+└── README.md
 ```
 
 ---
 
-## ⚙️ Environment Variables
+## ⚙️ Installation & Setup
 
-Create `.env` inside `backend/`:
+### 1. Clone & Navigate to Project
+
+```bash
+cd backend
+```
+
+### 2. Create Virtual Environment
+
+**Windows:**
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
+
+**macOS/Linux:**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create `.env` file from `.env.example`:
 
 ```env
 MONGODB_URI=your_mongodb_atlas_connection_string
@@ -84,68 +113,58 @@ OPENROUTER_MODEL=google/gemini-2.5-flash
 
 ---
 
-## 📦 Installation & Setup
+## 🏃 Running the Backend Server
 
-1. **Navigate to backend directory**:
-   ```bash
-   cd backend
-   ```
+Start the server using Uvicorn:
 
-2. **Create and activate a virtual environment**:
-   - **Windows**:
-     ```powershell
-     python -m venv venv
-     .\venv\Scripts\activate
-     ```
-   - **Linux/macOS**:
-     ```bash
-     python3 -m venv venv
-     source venv/bin/activate
-     ```
+```bash
+uvicorn app.main:app --reload
+```
 
-3. **Install Dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Run the Development Server**:
-   ```bash
-   uvicorn app.main:app --reload
-   ```
+The API will be available at `http://127.0.0.1:8000`.
 
 ---
 
-## 📑 Interactive Documentation (Swagger UI)
+## 📖 API Documentation & Swagger UI
 
-Once running, access the interactive API docs at:
+FastAPI automatically generates interactive API documentation:
+
 - **Swagger UI**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **ReDoc**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
 
 ---
 
-## 🌐 API Route Summary
+## 📌 API Endpoint Summary
 
-| Module | Method | Endpoint | Description |
+| Category | Method | Endpoint | Description |
 | :--- | :--- | :--- | :--- |
+| **System** | `GET` | `/` | API Status Message |
+| **System** | `GET` | `/health` | Health Check (DB & AI connection) |
 | **Auth** | `POST` | `/api/auth/register` | Register new user |
-| | `POST` | `/api/auth/login` | Login user |
-| **Users** | `GET` | `/api/users/{user_id}` | Get user profile |
-| | `PUT` | `/api/users/{user_id}` | Update user info |
-| | `DELETE` | `/api/users/{user_id}` | Delete user account |
-| | `GET` | `/api/users/{user_id}/items` | Get items reported by user |
-| **Items** | `POST` | `/api/items` | Report lost or found item |
-| | `GET` | `/api/items` | List items (with filter/search) |
-| | `GET` | `/api/items/{item_id}` | Get single item details |
-| | `PUT` | `/api/items/{item_id}` | Update item metadata |
-| | `DELETE` | `/api/items/{item_id}` | Delete item |
-| | `PATCH` | `/api/items/{item_id}/status` | Update item status |
-| **AI** | `POST` | `/api/ai/categorize` | Auto-categorize item |
-| | `POST` | `/api/ai/improve-description` | Enhance item description |
-| | `POST` | `/api/ai/match` | Evaluate lost vs found match |
-| | `GET` | `/api/items/{item_id}/matches` | Auto-search top 5 candidate matches |
-| **Matches** | `GET` | `/api/matches` | List saved matches |
-| | `GET` | `/api/matches/{match_id}` | Get match details |
-| | `DELETE` | `/api/matches/{match_id}` | Delete match record |
-| **Dashboard**| `GET` | `/api/dashboard/stats` | Retrieve aggregate statistics |
-| **System** | `GET` | `/` | API Root message |
-| | `GET` | `/health` | Health check & DB status |
+| **Auth** | `POST` | `/api/auth/login` | Login user |
+| **Users** | `GET` | `/api/users/{user_id}` | Get user details |
+| **Users** | `PUT` | `/api/users/{user_id}` | Update user profile |
+| **Users** | `DELETE` | `/api/users/{user_id}` | Delete user |
+| **Users** | `GET` | `/api/users/{user_id}/items` | Get items reported by user |
+| **Items** | `POST` | `/api/items` | Create lost or found item report |
+| **Items** | `GET` | `/api/items` | List items (filters: type, status, category, location, search) |
+| **Items** | `GET` | `/api/items/{item_id}` | Get item details |
+| **Items** | `PUT` | `/api/items/{item_id}` | Update item details |
+| **Items** | `DELETE` | `/api/items/{item_id}` | Delete item |
+| **Items** | `PATCH` | `/api/items/{item_id}/status` | Update item status (active, claimed, returned, etc.) |
+| **AI** | `POST` | `/api/ai/categorize` | Categorize item using AI |
+| **AI** | `POST` | `/api/ai/improve-description` | Enhance description using AI |
+| **AI** | `POST` | `/api/ai/match` | Compare lost & found items with AI match score |
+| **AI** | `GET` | `/api/items/{item_id}/matches` | Find top 5 AI candidate matches for an item |
+| **Matches** | `GET` | `/api/matches` | Get saved match records |
+| **Matches** | `GET` | `/api/matches/{match_id}` | Get single match record |
+| **Matches** | `DELETE` | `/api/matches/{match_id}` | Delete match record |
+| **Dashboard**| `GET` | `/api/dashboard/stats` | Get aggregated system statistics |
+
+---
+
+## 🔒 Security Note
+
+This repository is configured as a minimal prototype backend:
+- Passwords are stored in plain text per prototype specifications.
+- CORS is configured to allow all origins (`*`) for easy frontend integration.
