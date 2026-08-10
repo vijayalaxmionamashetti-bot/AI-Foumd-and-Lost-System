@@ -3,5 +3,6 @@ uvicorn[standard]
 pymongo
 python-dotenv
 pydantic
+email-validator
 httpx
 python-multipart
