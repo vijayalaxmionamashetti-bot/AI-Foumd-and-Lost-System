@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ai-lost-found-backend
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: MONGODB_DATABASE
+        value: ai_lost_found
+      - key: OPENROUTER_MODEL
+        value: google/gemini-2.5-flash
