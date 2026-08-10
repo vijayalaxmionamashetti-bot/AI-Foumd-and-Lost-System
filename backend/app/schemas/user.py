@@ -1,11 +1,12 @@
-from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, EmailStr, Field
+from app.models.user import UserRole
 
 class UserCreate(BaseModel):
     name: str = Field(..., example="Vijay")
     email: EmailStr = Field(..., example="vijay@example.com")
-    password: str = Field(..., min_length=1, example="123456")
+    password: str = Field(..., example="123456")
 
 class UserLogin(BaseModel):
     email: EmailStr = Field(..., example="vijay@example.com")
@@ -15,17 +16,17 @@ class UserUpdate(BaseModel):
     name: Optional[str] = Field(None, example="Vijay Updated")
     email: Optional[EmailStr] = Field(None, example="vijay_updated@example.com")
 
-class UserData(BaseModel):
+class UserResponse(BaseModel):
     id: str
     name: str
-    email: EmailStr
-    role: str = "student"
-    created_at: Optional[str] = None
+    email: str
+    role: str = UserRole.STUDENT.value
+    created_at: Optional[datetime] = None
 
-class UserRegisterResponse(BaseModel):
-    message: str = "User registered successfully"
-    user: UserData
+class RegisterResponse(BaseModel):
+    message: str
+    user: UserResponse
 
-class UserLoginResponse(BaseModel):
-    message: str = "Login successful"
-    user: UserData
+class LoginResponse(BaseModel):
+    message: str
+    user: UserResponse

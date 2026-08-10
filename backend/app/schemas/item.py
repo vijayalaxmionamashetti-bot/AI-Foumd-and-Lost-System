@@ -1,10 +1,18 @@
-from pydantic import BaseModel, Field
-from typing import Optional, Any, Dict
 from datetime import datetime
+from typing import Optional, List
+from pydantic import BaseModel, Field
+from app.models.item import ItemType, ItemStatus
+
+class AIAnalysis(BaseModel):
+    category: Optional[str] = None
+    subcategory: Optional[str] = None
+    color: Optional[str] = None
+    brand: Optional[str] = None
+    keywords: Optional[List[str]] = Field(default_factory=list)
 
 class ItemCreate(BaseModel):
-    user_id: str = Field(..., example="64d3f7f8b9e1a2b3c4d5e6f7")
-    type: str = Field(..., example="lost", description="Must be 'lost' or 'found'")
+    user_id: str = Field(..., example="64d1f2a3b4c5d6e7f8a9b0c1")
+    type: ItemType = Field(..., example="lost")
     item_name: str = Field(..., example="Black HP Laptop Bag")
     description: str = Field(..., example="Black laptop bag containing an HP charger")
     location: str = Field(..., example="College Library")
@@ -24,11 +32,11 @@ class ItemUpdate(BaseModel):
     brand: Optional[str] = None
     location: Optional[str] = None
     date: Optional[str] = None
-    status: Optional[str] = Field(None, description="Allowed: active, possible_match, claimed, returned, closed")
+    status: Optional[ItemStatus] = None
     image_url: Optional[str] = None
 
 class ItemStatusUpdate(BaseModel):
-    status: str = Field(..., example="returned", description="Allowed: active, possible_match, claimed, returned, closed")
+    status: ItemStatus = Field(..., example="returned")
 
 class ItemResponse(BaseModel):
     id: str
@@ -43,7 +51,7 @@ class ItemResponse(BaseModel):
     location: str
     date: str
     image_url: Optional[str] = None
-    status: str = "active"
-    ai_analysis: Optional[Dict[str, Any]] = None
-    created_at: Optional[Any] = None
-    updated_at: Optional[Any] = None
+    status: str = ItemStatus.ACTIVE.value
+    ai_analysis: Optional[AIAnalysis] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None

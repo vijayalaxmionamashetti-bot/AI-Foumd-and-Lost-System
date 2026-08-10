@@ -1,1 +1,1 @@
-# AI Lost & Found Management System Backend Package
+# AI-Powered Smart Lost & Found Backend Package

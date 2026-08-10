@@ -1,0 +1,1349 @@
+# Backend Development Prompt — AI-Powered Smart Lost & Found System
+
+## Role
+
+Act as a **senior backend developer** specializing in **FastAPI, MongoDB Atlas, REST APIs, and AI API integration**.
+
+Build the **complete backend** for an:
+
+> **AI-Powered Smart Lost & Found Management System**
+
+The backend must be functional in the minimal condition so that a frontend can be connected later.
+
+---
+
+# 1. Strict Constraints
+
+Follow these constraints exactly:
+
+1. **Backend only**
+
+   * Do NOT create React, HTML, CSS, Streamlit, or any frontend.
+   * Do NOT spend time on frontend/UI.
+
+2. **Framework**
+
+   * Use **FastAPI**.
+   * Use Python.
+
+3. **Database**
+
+   * Use **MongoDB Atlas**.
+   * Use `pymongo` or the official MongoDB Python driver.
+   * Do NOT use SQLite.
+   * Do NOT use PostgreSQL.
+   * Do NOT use MySQL.
+
+4. **AI**
+
+   * Use the **OpenRouter API**.
+   * The OpenRouter API key is already available in `.env`.
+   * Never hardcode the API key.
+   * Never expose the API key through an API response.
+   * Read it using environment variables.
+
+5. **Password**
+
+   * **DO NOT HASH PASSWORDS.**
+   * Store the password exactly as received.
+   * This is an explicit prototype requirement.
+   * Do not introduce bcrypt, passlib, argon2, or any password hashing library.
+
+6. **Environment variables**
+
+   * Use `.env`.
+   * Do not hardcode MongoDB credentials or OpenRouter credentials.
+
+7. **API**
+
+   * Build RESTful APIs.
+   * Return JSON responses.
+   * Use proper HTTP status codes.
+   * Use Pydantic models for request/response validation.
+
+8. **Minimal working condition**
+
+   * Prioritize functionality over unnecessary complexity.
+   * Do not add unnecessary authentication frameworks, Redis, Celery, Docker, microservices, or message queues.
+   * The backend must be easy to run locally.
+
+---
+
+# 2. Technology Stack
+
+Use:
+
+```text
+Python 3.11+
+FastAPI
+Uvicorn
+MongoDB Atlas
+PyMongo
+Pydantic
+python-dotenv
+httpx
+python-multipart
+```
+
+AI:
+
+```text
+OpenRouter API
+```
+
+---
+
+# 3. Required Project Structure
+
+Create exactly this logical structure:
+
+```text
+backend/
+│
+├── app/
+│   ├── __init__.py
+│   ├── main.py
+│   │
+│   ├── config.py
+│   │
+│   ├── database.py
+│   │
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── user.py
+│   │   ├── item.py
+│   │   └── match.py
+│   │
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   ├── user.py
+│   │   ├── item.py
+│   │   └── match.py
+│   │
+│   ├── routes/
+│   │   ├── __init__.py
+│   │   ├── auth.py
+│   │   ├── users.py
+│   │   ├── items.py
+│   │   ├── matches.py
+│   │   └── ai.py
+│   │
+│   ├── services/
+│   │   ├── __init__.py
+│   │   └── openrouter_service.py
+│   │
+│   └── utils/
+│       ├── __init__.py
+│       └── helpers.py
+│
+├── .env
+├── .env.example
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
+
+Keep the architecture modular but simple.
+
+---
+
+# 4. Environment Variables
+
+Use this `.env` structure:
+
+```env
+MONGODB_URI=your_mongodb_atlas_connection_string
+MONGODB_DATABASE=ai_lost_found
+OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL=your_openrouter_model
+```
+
+Do not hardcode values.
+
+Create `.env.example`:
+
+```env
+MONGODB_URI=
+MONGODB_DATABASE=ai_lost_found
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=
+```
+
+Add `.env` to `.gitignore`.
+
+---
+
+# 5. MongoDB Database Design
+
+Database:
+
+```text
+ai_lost_found
+```
+
+Collections:
+
+```text
+users
+items
+matches
+```
+
+---
+
+# 6. Users Collection
+
+Each user document should contain:
+
+```json
+{
+  "_id": "ObjectId",
+  "name": "Vijay",
+  "email": "vijay@example.com",
+  "password": "plain-text-password",
+  "role": "student",
+  "created_at": "datetime"
+}
+```
+
+Allowed roles:
+
+```text
+student
+admin
+```
+
+Again:
+
+**DO NOT HASH THE PASSWORD.**
+
+---
+
+# 7. Items Collection
+
+Each item document should contain:
+
+```json
+{
+  "_id": "ObjectId",
+  "user_id": "ObjectId",
+  "type": "lost",
+  "item_name": "Black HP Laptop Bag",
+  "description": "Black laptop bag containing an HP charger",
+  "category": "electronics",
+  "subcategory": "laptop bag",
+  "color": "black",
+  "brand": "HP",
+  "location": "College Library",
+  "date": "2026-08-10",
+  "image_url": null,
+  "status": "active",
+  "ai_analysis": null,
+  "created_at": "datetime",
+  "updated_at": "datetime"
+}
+```
+
+Allowed `type`:
+
+```text
+lost
+found
+```
+
+Allowed `status`:
+
+```text
+active
+possible_match
+claimed
+returned
+closed
+```
+
+---
+
+# 8. Matches Collection
+
+Create:
+
+```json
+{
+  "_id": "ObjectId",
+  "lost_item_id": "ObjectId",
+  "found_item_id": "ObjectId",
+  "match_score": 92,
+  "likely_match": true,
+  "reason": "Both items have similar descriptions and were reported at the same location.",
+  "created_at": "datetime"
+}
+```
+
+---
+
+# 9. Database Connection
+
+Create a reusable MongoDB connection in:
+
+```text
+app/database.py
+```
+
+Requirements:
+
+* Read `MONGODB_URI` from `.env`.
+* Read database name from `.env`.
+* Create a MongoDB client.
+* Verify connection with `ping`.
+* Expose the database and collections cleanly.
+* Handle connection errors gracefully.
+
+Create indexes for:
+
+```text
+users.email
+items.user_id
+items.type
+items.status
+items.category
+items.location
+matches.lost_item_id
+matches.found_item_id
+```
+
+Email should be unique.
+
+---
+
+# 10. Authentication Routes
+
+Create:
+
+```text
+app/routes/auth.py
+```
+
+## POST `/api/auth/register`
+
+Request:
+
+```json
+{
+  "name": "Vijay",
+  "email": "vijay@example.com",
+  "password": "123456"
+}
+```
+
+Requirements:
+
+* Validate fields.
+* Check whether email already exists.
+* If email exists, return HTTP 409.
+* Store password **without hashing**.
+* Default role should be `student`.
+* Return created user information.
+* Never return the password in the response.
+
+Response:
+
+```json
+{
+  "message": "User registered successfully",
+  "user": {
+    "id": "...",
+    "name": "Vijay",
+    "email": "vijay@example.com",
+    "role": "student"
+  }
+}
+```
+
+---
+
+# 11. Login Route
+
+## POST `/api/auth/login`
+
+Request:
+
+```json
+{
+  "email": "vijay@example.com",
+  "password": "123456"
+}
+```
+
+For the minimal prototype:
+
+* Find the user by email.
+* Compare the supplied password directly with the stored password.
+* Do not hash.
+* Return HTTP 401 for invalid credentials.
+* Do not return the password.
+
+Response:
+
+```json
+{
+  "message": "Login successful",
+  "user": {
+    "id": "...",
+    "name": "Vijay",
+    "email": "vijay@example.com",
+    "role": "student"
+  }
+}
+```
+
+Do not implement JWT unless absolutely necessary for the minimal version.
+
+---
+
+# 12. User Routes
+
+Create:
+
+```text
+app/routes/users.py
+```
+
+## GET `/api/users/{user_id}`
+
+Return user information without password.
+
+## PUT `/api/users/{user_id}`
+
+Allow updating:
+
+```text
+name
+email
+```
+
+Do not expose password in responses.
+
+## DELETE `/api/users/{user_id}`
+
+Delete the user.
+
+---
+
+# 13. Item CRUD Routes
+
+Create:
+
+```text
+app/routes/items.py
+```
+
+These are the most important routes.
+
+---
+
+## POST `/api/items`
+
+Create a lost/found report.
+
+Request:
+
+```json
+{
+  "user_id": "...",
+  "type": "lost",
+  "item_name": "Black HP Laptop Bag",
+  "description": "Black laptop bag containing an HP charger",
+  "location": "College Library",
+  "date": "2026-08-10",
+  "image_url": null
+}
+```
+
+Requirements:
+
+* Validate `type`.
+* Validate required fields.
+* Automatically set status to `active`.
+* Automatically set timestamps.
+* Save the item to MongoDB.
+
+---
+
+# 14. GET All Items
+
+## GET `/api/items`
+
+Support optional query parameters:
+
+```text
+type
+status
+category
+location
+search
+```
+
+Example:
+
+```text
+GET /api/items?type=lost
+```
+
+or:
+
+```text
+GET /api/items?status=active
+```
+
+or:
+
+```text
+GET /api/items?search=laptop
+```
+
+Return a list of items.
+
+---
+
+# 15. GET Single Item
+
+## GET `/api/items/{item_id}`
+
+Return one item.
+
+If not found:
+
+```http
+404 Not Found
+```
+
+---
+
+# 16. UPDATE Item
+
+## PUT `/api/items/{item_id}`
+
+Allow updating:
+
+```text
+item_name
+description
+category
+subcategory
+color
+brand
+location
+date
+status
+image_url
+```
+
+Update:
+
+```text
+updated_at
+```
+
+Do not allow changing `_id`.
+
+---
+
+# 17. DELETE Item
+
+## DELETE `/api/items/{item_id}`
+
+Delete the item.
+
+Return:
+
+```json
+{
+  "message": "Item deleted successfully"
+}
+```
+
+---
+
+# 18. User's Items
+
+## GET `/api/users/{user_id}/items`
+
+Return all items reported by a specific user.
+
+Support:
+
+```text
+type
+status
+```
+
+filters.
+
+---
+
+# 19. OpenRouter AI Service
+
+Create:
+
+```text
+app/services/openrouter_service.py
+```
+
+Use the OpenRouter API key from:
+
+```env
+OPENROUTER_API_KEY
+```
+
+Never hardcode the key.
+
+Use `httpx` for HTTP requests.
+
+The service should contain reusable functions:
+
+```python
+analyze_item()
+categorize_item()
+generate_description()
+compare_items()
+```
+
+Use the configured:
+
+```env
+OPENROUTER_MODEL
+```
+
+Do not hardcode the model name if it is available through the environment.
+
+---
+
+# 20. AI Item Categorization
+
+Create route:
+
+## POST `/api/ai/categorize`
+
+Request:
+
+```json
+{
+  "item_name": "Black Samsung phone",
+  "description": "Black Samsung mobile phone found near the cafeteria."
+}
+```
+
+Send this to OpenRouter.
+
+Ask the AI to return structured JSON:
+
+```json
+{
+  "category": "electronics",
+  "subcategory": "mobile_phone",
+  "color": "black",
+  "brand": "Samsung",
+  "keywords": [
+    "phone",
+    "Samsung",
+    "black"
+  ]
+}
+```
+
+The backend must parse the AI response safely.
+
+Do not blindly trust malformed AI output.
+
+---
+
+# 21. AI Description Improvement
+
+Create:
+
+## POST `/api/ai/improve-description`
+
+Request:
+
+```json
+{
+  "item_name": "black bag",
+  "description": "bag found near library"
+}
+```
+
+AI should return:
+
+```json
+{
+  "improved_description": "A black backpack was found near the college library."
+}
+```
+
+---
+
+# 22. AI Item Matching
+
+This is the core AI feature.
+
+Create:
+
+## POST `/api/ai/match`
+
+Request:
+
+```json
+{
+  "lost_item_id": "...",
+  "found_item_id": "..."
+}
+```
+
+Backend should:
+
+1. Fetch both items from MongoDB.
+2. Validate that one is `lost`.
+3. Validate that the other is `found`.
+4. Send relevant information to OpenRouter.
+5. Ask AI to compare:
+
+   * item name
+   * description
+   * category
+   * brand
+   * color
+   * location
+   * date
+6. Receive structured JSON.
+7. Validate the response.
+8. Save the match result to MongoDB.
+9. Return the result.
+
+Expected AI output:
+
+```json
+{
+  "match_score": 92,
+  "likely_match": true,
+  "reason": "Both reports describe a black HP laptop bag and were reported near the same location on the same date."
+}
+```
+
+Do not claim that the score is a mathematical probability.
+
+Call it:
+
+> `match_score`
+
+---
+
+# 23. Automatic Match Search
+
+Create:
+
+## GET `/api/items/{item_id}/matches`
+
+If the selected item is lost:
+
+1. Find active found items.
+2. Compare possible candidates using the AI service.
+3. Return the best matches.
+
+Return something like:
+
+```json
+{
+  "item_id": "...",
+  "matches": [
+    {
+      "item_id": "...",
+      "match_score": 92,
+      "likely_match": true,
+      "reason": "Similar item, location and description."
+    },
+    {
+      "item_id": "...",
+      "match_score": 74,
+      "likely_match": false,
+      "reason": "Similar category but different location."
+    }
+  ]
+}
+```
+
+For the minimal implementation, limit this to the **top 5 candidates**.
+
+Do not call the AI API unnecessarily for hundreds of records.
+
+---
+
+# 24. Save AI Analysis to Item
+
+When categorization is performed, allow the backend to optionally save:
+
+```json
+"ai_analysis": {
+  "category": "electronics",
+  "subcategory": "mobile_phone",
+  "color": "black",
+  "brand": "Samsung",
+  "keywords": [
+    "phone",
+    "black",
+    "Samsung"
+  ]
+}
+```
+
+inside the item document.
+
+---
+
+# 25. Match Routes
+
+Create:
+
+```text
+app/routes/matches.py
+```
+
+## GET `/api/matches`
+
+Return saved matches.
+
+Optional:
+
+```text
+likely_match=true
+```
+
+## GET `/api/matches/{match_id}`
+
+Return a specific match.
+
+## DELETE `/api/matches/{match_id}`
+
+Delete a match record.
+
+---
+
+# 26. Item Status Routes
+
+Create:
+
+## PATCH `/api/items/{item_id}/status`
+
+Request:
+
+```json
+{
+  "status": "returned"
+}
+```
+
+Allowed values:
+
+```text
+active
+possible_match
+claimed
+returned
+closed
+```
+
+---
+
+# 27. Dashboard API
+
+Create:
+
+## GET `/api/dashboard/stats`
+
+Return:
+
+```json
+{
+  "total_items": 100,
+  "lost_items": 60,
+  "found_items": 40,
+  "active_items": 75,
+  "possible_matches": 15,
+  "claimed_items": 5,
+  "returned_items": 20,
+  "closed_items": 10
+}
+```
+
+Calculate these values from MongoDB.
+
+This endpoint will later be used by the frontend dashboard.
+
+---
+
+# 28. Health Check
+
+In `main.py`, create:
+
+## GET `/`
+
+Return:
+
+```json
+{
+  "message": "AI Lost & Found API is running"
+}
+```
+
+Also create:
+
+## GET `/health`
+
+Return:
+
+```json
+{
+  "status": "healthy",
+  "database": "connected",
+  "ai_service": "configured"
+}
+```
+
+Do not expose secrets.
+
+---
+
+# 29. FastAPI Documentation
+
+FastAPI should automatically provide:
+
+```text
+/docs
+```
+
+and:
+
+```text
+/redoc
+```
+
+Make sure every route has:
+
+* Summary
+* Description
+* Request schema
+* Response schema
+* Appropriate status codes
+
+This is important because the frontend developer will use Swagger UI to test the backend.
+
+---
+
+# 30. Error Handling
+
+Implement clean error handling for:
+
+### MongoDB errors
+
+Return:
+
+```json
+{
+  "detail": "Database operation failed"
+}
+```
+
+### Invalid ObjectId
+
+Return:
+
+```http
+400 Bad Request
+```
+
+### Missing item
+
+Return:
+
+```http
+404 Not Found
+```
+
+### Duplicate email
+
+Return:
+
+```http
+409 Conflict
+```
+
+### Invalid login
+
+Return:
+
+```http
+401 Unauthorized
+```
+
+### OpenRouter error
+
+Return:
+
+```http
+503 Service Unavailable
+```
+
+Do not expose internal API keys or stack traces.
+
+---
+
+# 31. Pydantic Schemas
+
+Use Pydantic models for:
+
+### User
+
+```text
+UserCreate
+UserLogin
+UserUpdate
+UserResponse
+```
+
+### Item
+
+```text
+ItemCreate
+ItemUpdate
+ItemResponse
+```
+
+### AI
+
+```text
+CategorizeRequest
+CategorizeResponse
+
+DescriptionRequest
+DescriptionResponse
+
+MatchRequest
+MatchResponse
+```
+
+### Match
+
+```text
+MatchResponse
+```
+
+Never return raw MongoDB `ObjectId` objects directly in JSON.
+
+Convert IDs to strings.
+
+---
+
+# 32. CORS
+
+Configure CORS so that a frontend can be connected later.
+
+For development:
+
+```text
+allow_origins=["*"]
+```
+
+Keep this clearly marked as development configuration.
+
+The frontend should NOT be built now.
+
+---
+
+# 33. API Route Summary
+
+The completed backend must expose at least:
+
+```text
+AUTH
+POST   /api/auth/register
+POST   /api/auth/login
+
+USERS
+GET    /api/users/{user_id}
+PUT    /api/users/{user_id}
+DELETE /api/users/{user_id}
+GET    /api/users/{user_id}/items
+
+ITEMS
+POST   /api/items
+GET    /api/items
+GET    /api/items/{item_id}
+PUT    /api/items/{item_id}
+DELETE /api/items/{item_id}
+PATCH  /api/items/{item_id}/status
+
+AI
+POST   /api/ai/categorize
+POST   /api/ai/improve-description
+POST   /api/ai/match
+GET    /api/items/{item_id}/matches
+
+MATCHES
+GET    /api/matches
+GET    /api/matches/{match_id}
+DELETE /api/matches/{match_id}
+
+DASHBOARD
+GET    /api/dashboard/stats
+
+SYSTEM
+GET    /
+GET    /health
+```
+
+---
+
+# 34. Requirements File
+
+Create `requirements.txt`:
+
+```text
+fastapi
+uvicorn[standard]
+pymongo
+python-dotenv
+pydantic
+httpx
+python-multipart
+```
+
+Only add additional packages when actually required.
+
+---
+
+# 35. README Requirements
+
+Create a detailed `README.md` containing:
+
+## Project
+
+AI-Powered Smart Lost & Found Management System
+
+## Features
+
+* User registration/login
+* Lost item CRUD
+* Found item CRUD
+* AI categorization
+* AI description improvement
+* AI matching
+* Match management
+* Dashboard statistics
+* MongoDB Atlas
+* OpenRouter integration
+
+## Installation
+
+```bash
+python -m venv venv
+```
+
+Windows:
+
+```bash
+venv\Scripts\activate
+```
+
+Install:
+
+```bash
+pip install -r requirements.txt
+```
+
+Configure `.env`.
+
+Run:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Swagger:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+---
+
+# 36. Important Implementation Rules
+
+### DO
+
+* Use modular files.
+* Use FastAPI dependency patterns where useful.
+* Use MongoDB Atlas.
+* Use environment variables.
+* Validate all incoming data.
+* Convert ObjectId to strings.
+* Handle errors.
+* Keep AI calls isolated in `services/openrouter_service.py`.
+* Keep routes thin and readable.
+* Make the APIs frontend-ready.
+
+### DO NOT
+
+* Do not build frontend.
+* Do not use SQLite.
+* Do not use SQLAlchemy.
+* Do not hash passwords.
+* Do not hardcode API keys.
+* Do not hardcode MongoDB credentials.
+* Do not expose passwords in API responses.
+* Do not expose `.env`.
+* Do not create unnecessary microservices.
+* Do not over-engineer authentication for this minimal prototype.
+* Do not claim AI match scores are probabilities.
+* Do not store the entire OpenRouter response unnecessarily.
+
+---
+
+# 37. Final Acceptance Test
+
+Before declaring the backend complete, test the following flow through Swagger:
+
+### Test 1
+
+Register user:
+
+```text
+POST /api/auth/register
+```
+
+### Test 2
+
+Login:
+
+```text
+POST /api/auth/login
+```
+
+### Test 3
+
+Create lost item:
+
+```text
+POST /api/items
+```
+
+### Test 4
+
+Create found item:
+
+```text
+POST /api/items
+```
+
+### Test 5
+
+List items:
+
+```text
+GET /api/items
+```
+
+### Test 6
+
+Update item:
+
+```text
+PUT /api/items/{id}
+```
+
+### Test 7
+
+Delete item:
+
+```text
+DELETE /api/items/{id}
+```
+
+### Test 8
+
+AI categorization:
+
+```text
+POST /api/ai/categorize
+```
+
+### Test 9
+
+AI description:
+
+```text
+POST /api/ai/improve-description
+```
+
+### Test 10
+
+AI matching:
+
+```text
+POST /api/ai/match
+```
+
+### Test 11
+
+Get matches:
+
+```text
+GET /api/items/{id}/matches
+```
+
+### Test 12
+
+Dashboard:
+
+```text
+GET /api/dashboard/stats
+```
+
+### Test 13
+
+Health:
+
+```text
+GET /health
+```
+
+All should work without frontend.
+
+---
+
+# Final Goal
+
+The final result should be a **clean, minimal, fully functional FastAPI backend** that:
+
+```text
+                    FRONTEND
+                       │
+                       │ REST API
+                       ↓
+                ┌──────────────┐
+                │    FASTAPI   │
+                └──────┬───────┘
+                       │
+            ┌──────────┴──────────┐
+            ↓                     ↓
+      MongoDB Atlas           OpenRouter
+            │                     │
+            ↓                     ↓
+       CRUD DATA             AI FEATURES
+                              │
+                   ┌──────────┼──────────┐
+                   ↓          ↓          ↓
+                Category   Description  Matching
+```
+
+The frontend will be developed separately later and should be able to consume all the above endpoints directly.
+
+**Do not stop after creating the folder structure. Implement every route, schema, database operation, OpenRouter service, validation, error handling, and configuration described above.**

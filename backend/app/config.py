@@ -2,13 +2,9 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-# Find .env file in parent directories if not found in current workdir
-BASE_DIR = Path(__file__).resolve().parent.parent
-env_path = BASE_DIR / ".env"
-if env_path.exists():
-    load_dotenv(dotenv_path=env_path)
-else:
-    load_dotenv()
+# Locate .env file relative to project root or backend folder
+env_path = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(dotenv_path=env_path)
 
 class Settings:
     MONGODB_URI: str = os.getenv("MONGODB_URI", "")

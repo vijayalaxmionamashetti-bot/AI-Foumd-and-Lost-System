@@ -1,8 +1,10 @@
 .env
 atlas-credentials.env
-prompt
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 venv/
-.venv/
 .pytest_cache/
+.vscode/
+.idea/
